@@ -1,13 +1,19 @@
 // src/pages/Login.js
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { auth } from '../firebase';
 
 const Login = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  
+  // Get the intended destination from location state
+  const from = location.state?.from?.pathname || '/';
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -22,12 +28,32 @@ const Login = () => {
 
     try {
       setLoading(true);
-      // Mock login - no backend call, keeps existing app behavior unchanged
-      await new Promise((res) => setTimeout(res, 600));
+      await signInWithEmailAndPassword(auth, email, password);
       toast.success('Logged in successfully');
-      navigate('/');
+      navigate(from, { replace: true });
     } catch (err) {
-      toast.error('Login failed');
+      console.error('Login error:', err);
+      let errorMessage = 'Login failed';
+      
+      // Provide user-friendly error messages
+      switch (err.code) {
+        case 'auth/user-not-found':
+          errorMessage = 'No account found with this email';
+          break;
+        case 'auth/wrong-password':
+          errorMessage = 'Incorrect password';
+          break;
+        case 'auth/invalid-email':
+          errorMessage = 'Invalid email address';
+          break;
+        case 'auth/too-many-requests':
+          errorMessage = 'Too many failed attempts. Please try again later';
+          break;
+        default:
+          errorMessage = 'Login failed. Please try again';
+      }
+      
+      toast.error(errorMessage);
     } finally {
       setLoading(false);
     }

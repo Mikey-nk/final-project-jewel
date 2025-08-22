@@ -1,8 +1,10 @@
 // src/services/api.js
 import axios from 'axios';
+import { getProducts as getFirebaseProducts } from './adminService';
 
 // Toggle mock mode with an env var. Set REACT_APP_USE_MOCK=true to force mocks.
 const USE_MOCK = String(process.env.REACT_APP_USE_MOCK).toLowerCase() === 'true';
+const USE_FIREBASE = true; // Always use Firebase for products now
 
 const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000/api';
 
@@ -30,7 +32,7 @@ const MOCK_PRODUCTS = [
     review_count: 18,
     featured: true,
     created_at: '2025-08-10T10:00:00Z',
-    primary_image: { image: '/images/71O6vqEeBLL.webp' },
+    primary_image: { image: './images/placeholder-jewelry.svg' },
   },
   {
     id: 2,
@@ -44,7 +46,7 @@ const MOCK_PRODUCTS = [
     review_count: 9,
     featured: true,
     created_at: '2025-08-08T10:00:00Z',
-    primary_image: { image: '/images/71yy0zdyNJL.webp' },
+    primary_image: { image: './images/placeholder-jewelry.svg' },
   },
   {
     id: 3,
@@ -58,7 +60,7 @@ const MOCK_PRODUCTS = [
     review_count: 22,
     featured: false,
     created_at: '2025-08-05T10:00:00Z',
-    primary_image: { image: '/images/615bRFX10XL.webp' },
+    primary_image: { image: './images/placeholder-jewelry.svg' },
   },
   {
     id: 4,
@@ -72,7 +74,7 @@ const MOCK_PRODUCTS = [
     review_count: 31,
     featured: false,
     created_at: '2025-08-03T10:00:00Z',
-    primary_image: { image: '/images/80229_1.webp' },
+    primary_image: { image: './images/placeholder-jewelry.svg' },
   },
   {
     id: 5,
@@ -86,7 +88,7 @@ const MOCK_PRODUCTS = [
     review_count: 14,
     featured: true,
     created_at: '2025-08-01T10:00:00Z',
-    primary_image: { image: '/images/Birthstone-January-SILVER-700x700.webp' },
+    primary_image: { image: './images/placeholder-jewelry.svg' },
   },
   {
     id: 6,
@@ -100,7 +102,7 @@ const MOCK_PRODUCTS = [
     review_count: 6,
     featured: false,
     created_at: '2025-07-30T10:00:00Z',
-    primary_image: { image: '/images/d02b0103-c4bf-486c-91d6-7000038ef3041693225175482Anklet1.webp' },
+    primary_image: { image: './images/placeholder-jewelry.svg' },
   },
   {
     id: 7,
@@ -114,7 +116,7 @@ const MOCK_PRODUCTS = [
     review_count: 5,
     featured: false,
     created_at: '2025-07-28T10:00:00Z',
-    primary_image: { image: '/images/ROUNDBOX_AU25.05.07-39_706x918.webp' },
+    primary_image: { image: './images/placeholder-jewelry.svg' },
   },
   {
     id: 8,
@@ -128,7 +130,7 @@ const MOCK_PRODUCTS = [
     review_count: 11,
     featured: false,
     created_at: '2025-07-25T10:00:00Z',
-    primary_image: { image: '/images/Silver-92.5-Chand-Motif-Anklets-Unniyarcha-Design-175836971.webp' },
+    primary_image: { image: './images/placeholder-jewelry.svg' },
   },
 ];
 
@@ -183,6 +185,22 @@ const loadLastOrder = (orderNumber) => {
 
 // Products API
 export const getProducts = async (params = {}) => {
+  if (USE_FIREBASE) {
+    try {
+      const firebaseProducts = await getFirebaseProducts();
+      // Transform Firebase products to match expected structure
+      const transformedProducts = firebaseProducts.map(product => ({
+        ...product,
+        category: { name: product.category },
+        primary_image: product.primary_image || { image: './images/placeholder-jewelry.svg' }
+      }));
+      return applyFilters(transformedProducts, params);
+    } catch (error) {
+      console.warn('Falling back to mock products due to Firebase error:', error?.message);
+      return applyFilters(clone(MOCK_PRODUCTS), params);
+    }
+  }
+  
   if (USE_MOCK) {
     return applyFilters(clone(MOCK_PRODUCTS), params);
   }
@@ -196,6 +214,24 @@ export const getProducts = async (params = {}) => {
 };
 
 export const getProductById = async (id) => {
+  if (USE_FIREBASE) {
+    try {
+      const firebaseProducts = await getFirebaseProducts();
+      const product = firebaseProducts.find((p) => String(p.id) === String(id));
+      if (product) {
+        return {
+          ...product,
+          category: { name: product.category },
+          primary_image: product.primary_image || { image: './images/placeholder-jewelry.svg' }
+        };
+      }
+      return null;
+    } catch (error) {
+      console.warn('Falling back to mock product due to Firebase error:', error?.message);
+      return clone(MOCK_PRODUCTS.find((p) => String(p.id) === String(id)) || null);
+    }
+  }
+  
   if (USE_MOCK) {
     return clone(MOCK_PRODUCTS.find((p) => String(p.id) === String(id)) || null);
   }
@@ -209,6 +245,21 @@ export const getProductById = async (id) => {
 };
 
 export const getFeaturedProducts = async () => {
+  if (USE_FIREBASE) {
+    try {
+      const firebaseProducts = await getFirebaseProducts();
+      const featuredProducts = firebaseProducts.filter((p) => p.featured);
+      return featuredProducts.map(product => ({
+        ...product,
+        category: { name: product.category },
+        primary_image: product.primary_image || { image: './images/placeholder-jewelry.svg' }
+      }));
+    } catch (error) {
+      console.warn('Falling back to mock featured products due to Firebase error:', error?.message);
+      return clone(MOCK_PRODUCTS.filter((p) => p.featured));
+    }
+  }
+  
   if (USE_MOCK) {
     return clone(MOCK_PRODUCTS.filter((p) => p.featured));
   }
@@ -222,6 +273,24 @@ export const getFeaturedProducts = async () => {
 };
 
 export const getProductsByCategory = async (category, params = {}) => {
+  if (USE_FIREBASE) {
+    try {
+      const firebaseProducts = await getFirebaseProducts();
+      const cat = String(category).toLowerCase();
+      const categoryProducts = firebaseProducts.filter((p) => (p.category || '').toLowerCase() === cat);
+      const transformedProducts = categoryProducts.map(product => ({
+        ...product,
+        category: { name: product.category },
+        primary_image: product.primary_image || { image: './images/placeholder-jewelry.svg' }
+      }));
+      return applyFilters(transformedProducts, params);
+    } catch (error) {
+      console.warn('Falling back to mock by-category due to Firebase error:', error?.message);
+      const cat = String(category).toLowerCase();
+      return applyFilters(clone(MOCK_PRODUCTS).filter((p) => (p.category?.name || '').toLowerCase() === cat), params);
+    }
+  }
+  
   if (USE_MOCK) {
     const cat = String(category).toLowerCase();
     return applyFilters(clone(MOCK_PRODUCTS).filter((p) => (p.category?.name || '').toLowerCase() === cat), params);

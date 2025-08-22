@@ -2,6 +2,8 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { auth } from '../firebase';
 
 const Register = () => {
   const navigate = useNavigate();
@@ -28,12 +30,39 @@ const Register = () => {
 
     try {
       setLoading(true);
-      // Mock registration - no backend call, non-breaking
-      await new Promise((res) => setTimeout(res, 700));
-      toast.success('Account created. Please sign in.');
+      // Create user with Firebase Auth
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      
+      // Update user profile with display name
+      await updateProfile(userCredential.user, {
+        displayName: name
+      });
+      
+      toast.success('Account created successfully. Please sign in.');
       navigate('/login');
     } catch (err) {
-      toast.error('Registration failed');
+      console.error('Registration error:', err);
+      let errorMessage = 'Registration failed';
+      
+      // Provide user-friendly error messages
+      switch (err.code) {
+        case 'auth/email-already-in-use':
+          errorMessage = 'An account with this email already exists';
+          break;
+        case 'auth/invalid-email':
+          errorMessage = 'Invalid email address';
+          break;
+        case 'auth/weak-password':
+          errorMessage = 'Password is too weak. Please choose a stronger password';
+          break;
+        case 'auth/operation-not-allowed':
+          errorMessage = 'Email/password accounts are not enabled';
+          break;
+        default:
+          errorMessage = 'Registration failed. Please try again';
+      }
+      
+      toast.error(errorMessage);
     } finally {
       setLoading(false);
     }

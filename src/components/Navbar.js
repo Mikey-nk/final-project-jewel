@@ -2,12 +2,15 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
+import { toast } from 'react-toastify';
 import './Navbar.css';
 
 const Navbar = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const { getCartItemsCount } = useCart();
+  const { user, logout, isAuthenticated } = useAuth();
   const navigate = useNavigate();
 
   const handleSearch = (e) => {
@@ -20,6 +23,16 @@ const Navbar = () => {
 
   const toggleMenu = () => {
     setIsMenuOpen(!isMenuOpen);
+  };
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+      toast.success('Logged out successfully');
+      navigate('/');
+    } catch (error) {
+      toast.error('Error logging out');
+    }
   };
 
   return (
@@ -64,6 +77,25 @@ const Navbar = () => {
                 <span className="cart-count">{getCartItemsCount()}</span>
               )}
             </Link>
+
+            {/* Authentication Links */}
+            <div className="auth-links">
+              {isAuthenticated ? (
+                <div className="user-menu">
+                  <span className="user-greeting">
+                    Hi, {user?.displayName || user?.email?.split('@')[0]}
+                  </span>
+                  <button onClick={handleLogout} className="logout-btn">
+                    Logout
+                  </button>
+                </div>
+              ) : (
+                <div className="auth-buttons">
+                  <Link to="/login" className="login-link">Login</Link>
+                  <Link to="/register" className="register-link">Register</Link>
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
